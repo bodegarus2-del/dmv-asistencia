@@ -8,6 +8,7 @@
 <script src="https://unpkg.com/html5-qrcode@2.3.8/html5-qrcode.min.js"></script>
 
 <style>
+
 * {
   box-sizing: border-box;
 }
@@ -56,7 +57,7 @@ header p {
   box-shadow: 0 8px 30px #00000015;
 }
 
-button {
+button, .continuar {
   color: white;
   border: none;
   padding: 15px;
@@ -105,10 +106,20 @@ button:disabled {
 }
 
 #mensaje {
-  font-size: 19px;
+  font-size: 20px;
   font-weight: bold;
   white-space: pre-line;
   min-height: 45px;
+}
+
+.continuar {
+  display: inline-block;
+  background: #16834b;
+  text-decoration: none;
+}
+
+[hidden] {
+  display: none !important;
 }
 
 footer {
@@ -116,6 +127,7 @@ footer {
   font-size: 12px;
   padding: 15px;
 }
+
 </style>
 </head>
 
@@ -134,12 +146,14 @@ footer {
 
   <h2>Escanea tu carnet</h2>
 
-  <button id="entrada" class="entrada activo"
+  <button id="entrada"
+    class="entrada activo"
     onclick="seleccionar('ENTRADA')">
     ENTRADA
   </button>
 
-  <button id="salida" class="salida"
+  <button id="salida"
+    class="salida"
     onclick="seleccionar('SALIDA')">
     SALIDA
   </button>
@@ -160,20 +174,33 @@ footer {
 
   <div id="mensaje" role="status"></div>
 
+  <a id="continuar" class="continuar" hidden>
+    CONTINUAR REGISTRO
+  </a>
+
+  <button id="nuevo" class="gris"
+    onclick="nuevoEscaneo()" hidden>
+    Escanear otro carnet
+  </button>
+
 </div>
 
 <footer>
-  DMV | Control de personal | Modo de prueba
+  DMV | Sistema de control de personal
 </footer>
 
 <script>
 
+const URL_GOOGLE =
+  "https://script.google.com/macros/s/AKfycbyRmmY7odPxKgxAvK082FeNlVpVgL3ohQ_fSqWwhvAisO7QkGQvUO1SgVfcB4V2gAHI/exec";
+
 let movimiento = "ENTRADA";
 let lector = null;
-let ultimoQR = "";
-let ultimaLectura = 0;
+let codigoLeido = "";
+let procesando = false;
 
 function actualizarReloj() {
+
   const ahora = new Date();
 
   document.getElementById("reloj").textContent =
@@ -196,16 +223,27 @@ actualizarReloj();
 setInterval(actualizarReloj, 1000);
 
 function seleccionar(tipo) {
+
   movimiento = tipo;
 
   document.getElementById("entrada")
-    .classList.toggle("activo", tipo === "ENTRADA");
+    .classList.toggle(
+      "activo", tipo === "ENTRADA"
+    );
 
   document.getElementById("salida")
-    .classList.toggle("activo", tipo === "SALIDA");
+    .classList.toggle(
+      "activo", tipo === "SALIDA"
+    );
+
+  if (codigoLeido) {
+    prepararRegistro();
+  }
 }
 
 async function activarCamara() {
+
+  if (lector) return;
 
   const estado = document.getElementById("estado");
 
@@ -223,7 +261,10 @@ async function activarCamara() {
       { facingMode: "user" },
       {
         fps: 10,
-        qrbox: { width: 200, height: 200 }
+        qrbox: {
+          width: 200,
+          height: 200
+        }
       },
       leerCodigo,
       function() {}
@@ -236,40 +277,54 @@ async function activarCamara() {
 
   } catch (error) {
 
+    lector = null;
+
     estado.textContent = "Error: " + error;
 
     document.getElementById("activar").disabled = false;
   }
 }
 
-function leerCodigo(texto) {
+async function leerCodigo(texto) {
+
+  if (procesando) return;
 
   const codigo = texto.trim().toUpperCase();
-  const ahora = Date.now();
-  const mensaje = document.getElementById("mensaje");
 
   if (!/^DMV[0-9]+$/.test(codigo)) {
-
-    mensaje.style.color = "#c93838";
-    mensaje.textContent = "Código no válido";
     return;
   }
 
-  if (codigo === ultimoQR &&
-      ahora - ultimaLectura < 10000) {
-    return;
-  }
+  procesando = true;
+  codigoLeido = codigo;
 
-  ultimoQR = codigo;
-  ultimaLectura = ahora;
+  prepararRegistro();
+
+  await apagarCamara();
+
+  document.getElementById("activar").disabled = true;
+
+  document.getElementById("nuevo").hidden = false;
+}
+
+function prepararRegistro() {
+
+  const mensaje = document.getElementById("mensaje");
+  const enlace = document.getElementById("continuar");
 
   mensaje.style.color = "#16834b";
 
   mensaje.textContent =
     "✓ Carnet reconocido\n" +
-    codigo + "\n" +
-    movimiento + "\n" +
-    "Prueba de lectura exitosa";
+    codigoLeido + "\n" +
+    movimiento;
+
+  enlace.href =
+    URL_GOOGLE +
+    "?codigo=" + encodeURIComponent(codigoLeido) +
+    "&movimiento=" + encodeURIComponent(movimiento);
+
+  enlace.hidden = false;
 }
 
 async function apagarCamara() {
@@ -295,31 +350,21 @@ async function apagarCamara() {
   }
 }
 
- function probarConexion() {
-  const formulario = document.createElement("form");
+async function nuevoEscaneo() {
 
-  formulario.method = "POST";
-  formulario.action =
-    "https://script.google.com/macros/s/AKfycbyRmmY7odPxKgxAvK082FeNlVpVgL3ohQ_fSqWwhvAisO7QkGQvUO1SgVfcB4V2gAHI/exec";
+  codigoLeido = "";
+  procesando = false;
 
-  formulario.target = "_self";
+  document.getElementById("mensaje").textContent = "";
 
-  document.body.appendChild(formulario);
-  formulario.submit();
-}
-    );
+  document.getElementById("continuar").hidden = true;
+  document.getElementById("nuevo").hidden = true;
 
-    const datos = await respuesta.json();
-    alert(datos.mensaje);
-
-  } catch (error) {
-    alert("No se pudo verificar la conexion: " + error.message);
+  if (!lector) {
+    await activarCamara();
   }
 }
+
 </script>
-  <button class="azul" onclick="probarConexion()">
-  Probar conexión
-</button>
-  
 </body>
 </html>
