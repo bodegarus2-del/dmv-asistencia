@@ -1,0 +1,67 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>DMV - Prueba de cámara</title>
+<style>
+body {
+  font-family: Arial, sans-serif;
+  text-align: center;
+  background: #f0f4f8;
+  margin: 0;
+}
+header {
+  background: #0345ad;
+  color: white;
+  padding: 25px;
+}
+button {
+  background: #0345ad;
+  color: white;
+  padding: 15px 25px;
+  border: none;
+  border-radius: 8px;
+  font-size: 18px;
+  margin: 15px;
+}
+video {
+  width: 90%;
+  max-width: 450px;
+  border-radius: 12px;
+}
+</style>
+</head>
+<body>
+<header>
+  <h1>DMV</h1>
+  <p>Centro de Servicio Samsung</p>
+</header>
+
+<h2>Prueba de cámara</h2>
+<button onclick="activarCamara()">
+  Activar cámara
+</button>
+
+<p id="mensaje"></p>
+<video id="camara" autoplay playsinline muted></video>
+
+<script>
+async function activarCamara() {
+  try {
+    const stream = await navigator.mediaDevices.getUserMedia({
+      video: { facingMode: "user" },
+      audio: false
+    });
+
+    document.getElementById("camara").srcObject = stream;
+    document.getElementById("mensaje").textContent =
+      "Cámara activada correctamente";
+  } catch (error) {
+    document.getElementById("mensaje").textContent =
+      "Error: " + error.message;
+  }
+}
+</script>
+</body>
+</html>
