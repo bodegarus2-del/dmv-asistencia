@@ -295,15 +295,18 @@ async function apagarCamara() {
   }
 }
 
-  async function probarConexion() {
-  try {
-    const respuesta = await fetch(
-      "https://script.google.com/macros/s/AKfycbyRmmY7odPxKgxAvK082FeNlVpVgL3ohQ_fSqWwhvAisO7QkGQvUO1SgVfcB4V2gAHI/exec",
-      {
-        method: "POST",
-        credentials: "include",
-        body: "prueba=1"
-      }
+ function probarConexion() {
+  const formulario = document.createElement("form");
+
+  formulario.method = "POST";
+  formulario.action =
+    "https://script.google.com/macros/s/AKfycbyRmmY7odPxKgxAvK082FeNlVpVgL3ohQ_fSqWwhvAisO7QkGQvUO1SgVfcB4V2gAHI/exec";
+
+  formulario.target = "_self";
+
+  document.body.appendChild(formulario);
+  formulario.submit();
+}
     );
 
     const datos = await respuesta.json();
