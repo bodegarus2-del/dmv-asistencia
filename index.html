@@ -295,6 +295,28 @@ async function apagarCamara() {
   }
 }
 
+  async function probarConexion() {
+  try {
+    const respuesta = await fetch(
+      "https://script.google.com/macros/s/AKfycbyRmmY7odPxKgxAvK082FeNlVpVgL3ohQ_fSqWwhvAisO7QkGQvUO1SgVfcB4V2gAHI/exec",
+      {
+        method: "POST",
+        credentials: "include",
+        body: "prueba=1"
+      }
+    );
+
+    const datos = await respuesta.json();
+    alert(datos.mensaje);
+
+  } catch (error) {
+    alert("No se pudo verificar la conexion: " + error.message);
+  }
+}
 </script>
+  <button class="azul" onclick="probarConexion()">
+  Probar conexión
+</button>
+  
 </body>
 </html>
