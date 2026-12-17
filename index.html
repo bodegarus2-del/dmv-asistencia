@@ -3,65 +3,298 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>DMV - Prueba de cámara</title>
+<title>DMV - Control de asistencia</title>
+
+<script src="https://unpkg.com/html5-qrcode@2.3.8/html5-qrcode.min.js"></script>
+
 <style>
+* {
+  box-sizing: border-box;
+}
+
 body {
   font-family: Arial, sans-serif;
   text-align: center;
-  background: #f0f4f8;
+  background: #edf2f8;
+  color: #172b4d;
   margin: 0;
 }
+
 header {
-  background: #0345ad;
+  background: #1428a0;
   color: white;
-  padding: 25px;
+  padding: 20px;
 }
+
+h1 {
+  font-size: 38px;
+  margin: 0;
+  letter-spacing: 5px;
+}
+
+header p {
+  margin: 7px;
+}
+
+#fecha {
+  margin-top: 15px;
+}
+
+#reloj {
+  font-size: 38px;
+  font-weight: bold;
+  margin: 10px;
+}
+
+.tarjeta {
+  background: white;
+  width: 95%;
+  max-width: 500px;
+  margin: 15px auto;
+  padding: 20px;
+  border-radius: 18px;
+  box-shadow: 0 8px 30px #00000015;
+}
+
 button {
-  background: #0345ad;
   color: white;
-  padding: 15px 25px;
   border: none;
-  border-radius: 8px;
-  font-size: 18px;
-  margin: 15px;
+  padding: 15px;
+  margin: 5px;
+  border-radius: 9px;
+  font-size: 16px;
+  font-weight: bold;
+  cursor: pointer;
 }
-video {
-  width: 90%;
-  max-width: 450px;
+
+button:disabled {
+  opacity: 0.5;
+}
+
+.entrada {
+  background: #16834b;
+  width: 43%;
+  opacity: 0.55;
+}
+
+.salida {
+  background: #c93838;
+  width: 43%;
+  opacity: 0.55;
+}
+
+.activo {
+  opacity: 1;
+  outline: 3px solid #172b4d;
+}
+
+.azul {
+  background: #1428a0;
+}
+
+.gris {
+  background: #68778c;
+}
+
+#reader {
+  width: 100%;
+  max-width: 380px;
+  margin: 15px auto;
   border-radius: 12px;
+  overflow: hidden;
+}
+
+#mensaje {
+  font-size: 19px;
+  font-weight: bold;
+  white-space: pre-line;
+  min-height: 45px;
+}
+
+footer {
+  color: #68778c;
+  font-size: 12px;
+  padding: 15px;
 }
 </style>
 </head>
+
 <body>
+
 <header>
   <h1>DMV</h1>
   <p>Centro de Servicio Samsung</p>
+  <p>SISTEMA DE CONTROL DE ASISTENCIA</p>
 </header>
 
-<h2>Prueba de cámara</h2>
-<button onclick="activarCamara()">
-  Activar cámara
-</button>
+<div id="fecha"></div>
+<div id="reloj"></div>
 
-<p id="mensaje"></p>
-<video id="camara" autoplay playsinline muted></video>
+<div class="tarjeta">
+
+  <h2>Escanea tu carnet</h2>
+
+  <button id="entrada" class="entrada activo"
+    onclick="seleccionar('ENTRADA')">
+    ENTRADA
+  </button>
+
+  <button id="salida" class="salida"
+    onclick="seleccionar('SALIDA')">
+    SALIDA
+  </button>
+
+  <div id="reader"></div>
+
+  <button id="activar" class="azul"
+    onclick="activarCamara()">
+    Activar cámara
+  </button>
+
+  <button id="apagar" class="gris"
+    onclick="apagarCamara()" disabled>
+    Apagar cámara
+  </button>
+
+  <p id="estado">Cámara desactivada</p>
+
+  <div id="mensaje" role="status"></div>
+
+</div>
+
+<footer>
+  DMV | Control de personal | Modo de prueba
+</footer>
 
 <script>
-async function activarCamara() {
-  try {
-    const stream = await navigator.mediaDevices.getUserMedia({
-      video: { facingMode: "user" },
-      audio: false
+
+let movimiento = "ENTRADA";
+let lector = null;
+let ultimoQR = "";
+let ultimaLectura = 0;
+
+function actualizarReloj() {
+  const ahora = new Date();
+
+  document.getElementById("reloj").textContent =
+    ahora.toLocaleTimeString("es-GT", {
+      timeZone: "America/Guatemala",
+      hour12: true
     });
 
-    document.getElementById("camara").srcObject = stream;
-    document.getElementById("mensaje").textContent =
-      "Cámara activada correctamente";
+  document.getElementById("fecha").textContent =
+    ahora.toLocaleDateString("es-GT", {
+      timeZone: "America/Guatemala",
+      weekday: "long",
+      day: "numeric",
+      month: "long",
+      year: "numeric"
+    });
+}
+
+actualizarReloj();
+setInterval(actualizarReloj, 1000);
+
+function seleccionar(tipo) {
+  movimiento = tipo;
+
+  document.getElementById("entrada")
+    .classList.toggle("activo", tipo === "ENTRADA");
+
+  document.getElementById("salida")
+    .classList.toggle("activo", tipo === "SALIDA");
+}
+
+async function activarCamara() {
+
+  const estado = document.getElementById("estado");
+
+  document.getElementById("activar").disabled = true;
+
+  try {
+
+    lector = new Html5Qrcode("reader", {
+      formatsToSupport: [
+        Html5QrcodeSupportedFormats.QR_CODE
+      ]
+    });
+
+    await lector.start(
+      { facingMode: "user" },
+      {
+        fps: 10,
+        qrbox: { width: 200, height: 200 }
+      },
+      leerCodigo,
+      function() {}
+    );
+
+    estado.textContent =
+      "Cámara activa. Acerca tu carnet.";
+
+    document.getElementById("apagar").disabled = false;
+
   } catch (error) {
-    document.getElementById("mensaje").textContent =
-      "Error: " + error.message;
+
+    estado.textContent = "Error: " + error;
+
+    document.getElementById("activar").disabled = false;
   }
 }
+
+function leerCodigo(texto) {
+
+  const codigo = texto.trim().toUpperCase();
+  const ahora = Date.now();
+  const mensaje = document.getElementById("mensaje");
+
+  if (!/^DMV[0-9]+$/.test(codigo)) {
+
+    mensaje.style.color = "#c93838";
+    mensaje.textContent = "Código no válido";
+    return;
+  }
+
+  if (codigo === ultimoQR &&
+      ahora - ultimaLectura < 10000) {
+    return;
+  }
+
+  ultimoQR = codigo;
+  ultimaLectura = ahora;
+
+  mensaje.style.color = "#16834b";
+
+  mensaje.textContent =
+    "✓ Carnet reconocido\n" +
+    codigo + "\n" +
+    movimiento + "\n" +
+    "Prueba de lectura exitosa";
+}
+
+async function apagarCamara() {
+
+  if (!lector) return;
+
+  try {
+
+    await lector.stop();
+    lector.clear();
+    lector = null;
+
+    document.getElementById("estado").textContent =
+      "Cámara desactivada";
+
+    document.getElementById("activar").disabled = false;
+    document.getElementById("apagar").disabled = true;
+
+  } catch (error) {
+
+    document.getElementById("estado").textContent =
+      "Error al apagar la cámara";
+  }
+}
+
 </script>
 </body>
 </html>
